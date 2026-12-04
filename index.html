@@ -35,7 +35,7 @@
     .user-badge { font-size: 0.9rem; color: var(--text-muted); display: flex; align-items: center; gap: 1rem; }
 
     /* Contenedores */
-    .container { max-width: 900px; width: 100%; margin: 2rem auto; padding: 0 1rem; flex: 1; }
+    .container { max-width: 960px; width: 100%; margin: 2rem auto; padding: 0 1rem; flex: 1; }
     .card { background-color: var(--surface); border-radius: 10px; padding: 1.5rem; border: 1px solid var(--border); margin-bottom: 1.5rem; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.3); }
     .hidden { display: none !important; }
 
@@ -55,24 +55,26 @@
 
     /* Botones */
     .btn {
-      padding: 0.75rem 1.25rem;
+      padding: 0.7rem 1.1rem;
       border: none;
       border-radius: 6px;
-      font-size: 1rem;
+      font-size: 0.95rem;
       font-weight: 600;
       cursor: pointer;
       transition: background 0.2s;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 0.5rem;
+      gap: 0.4rem;
     }
-    .btn-primary { background-color: var(--primary); color: white; width: 100%; }
+    .btn-primary { background-color: var(--primary); color: white; }
     .btn-primary:hover { background-color: var(--primary-hover); }
+    .btn-primary.full { width: 100%; }
     .btn-success { background-color: var(--success); color: white; width: 100%; }
     .btn-success:hover { background-color: #059669; }
     .btn-secondary { background-color: var(--surface-light); color: var(--text); }
     .btn-secondary:hover { background-color: var(--border); }
+    .btn-secondary.active { background-color: var(--primary); color: white; }
     .btn-danger { background-color: var(--danger); color: white; padding: 0.4rem 0.8rem; font-size: 0.85rem; }
     .btn-plus {
       background-color: var(--primary);
@@ -170,9 +172,56 @@
     }
     .turno-total-valor { font-size: 1.35rem; font-weight: 700; color: #93c5fd; }
 
+    /* Filtros, Resumen y Gráficas en Datos */
+    .filtros-panel {
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+      margin-bottom: 1.25rem;
+    }
+    .quick-dates { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+    .range-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 0.75rem;
+      align-items: end;
+    }
+    .range-grid input, .range-grid button { margin-bottom: 0; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 0.75rem;
+      margin-bottom: 1.25rem;
+    }
+    .kpi-card {
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.9rem 1rem;
+    }
+    .kpi-label { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.25rem; }
+    .kpi-value { font-size: 1.25rem; font-weight: 700; color: var(--success); }
+
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .chart-box {
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+    }
+    .chart-title { font-size: 0.95rem; font-weight: 600; margin-bottom: 0.75rem; color: var(--text); }
+    canvas { width: 100%; height: 220px; display: block; }
+
     /* Tabla de Datos */
     .table-wrapper { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: 0.95rem; }
+    table { width: 100%; border-collapse: collapse; margin-top: 0.75rem; font-size: 0.95rem; }
     th, td { padding: 0.75rem; text-align: left; border-bottom: 1px solid var(--border); }
     th { background-color: var(--bg); color: var(--text-muted); font-weight: 600; }
     tr:hover { background-color: rgba(255,255,255,0.03); }
@@ -208,7 +257,7 @@
         <label for="loginPass">Contraseña</label>
         <input type="password" id="loginPass" required placeholder="••••••••">
 
-        <button type="submit" class="btn btn-primary" id="btnLogin">Entrar</button>
+        <button type="submit" class="btn btn-primary full" id="btnLogin">Entrar</button>
       </form>
     </div>
 
@@ -284,23 +333,79 @@
     <!-- VISTA 5: DATOS DE PRODUCCIÓN -->
     <div id="viewDatos" class="card hidden">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
-        <h2>Histórico de Producción</h2>
+        <h2>Datos y Gráficas de Producción</h2>
         <button class="btn btn-secondary" onclick="showMenu()">← Volver</button>
       </div>
+
+      <div class="filtros-panel">
+        <div class="quick-dates">
+          <button type="button" class="btn btn-secondary" id="btnDiaAnterior" onclick="setPresetRange('ayer')">Día anterior</button>
+          <button type="button" class="btn btn-secondary active" id="btnDiaCurso" onclick="setPresetRange('hoy')">Día en curso</button>
+          <button type="button" class="btn btn-secondary" id="btnTodo" onclick="setPresetRange('todo')">Todo</button>
+        </div>
+
+        <div class="range-grid">
+          <div>
+            <label for="filterDesde">Desde</label>
+            <input type="date" id="filterDesde">
+          </div>
+          <div>
+            <label for="filterHasta">Hasta</label>
+            <input type="date" id="filterHasta">
+          </div>
+          <div>
+            <button type="button" class="btn btn-primary full" onclick="applyCustomRange()">Aplicar rango</button>
+          </div>
+        </div>
+      </div>
+
       <div id="datosLoader" class="loader">Cargando registros desde Google Sheets...</div>
-      <div class="table-wrapper">
-        <table id="tablaProduccion" class="hidden">
-          <thead>
-            <tr>
-              <th>Fecha</th>
-              <th>Turno</th>
-              <th>Operario</th>
-              <th>Material</th>
-              <th>Peso (kg)</th>
-            </tr>
-          </thead>
-          <tbody id="tablaProduccionBody"></tbody>
-        </table>
+
+      <div id="datosContent" class="hidden">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Total periodo</div>
+            <div class="kpi-value" id="kpiTotalKg">0 kg</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Turno mañana</div>
+            <div class="kpi-value" style="color:#93c5fd;" id="kpiMananaKg">0 kg</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Turno tarde</div>
+            <div class="kpi-value" style="color:#fbbf24;" id="kpiTardeKg">0 kg</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Registros</div>
+            <div class="kpi-value" style="color:var(--text);" id="kpiCount">0</div>
+          </div>
+        </div>
+
+        <div class="charts-grid">
+          <div class="chart-box">
+            <div class="chart-title">Kg por material</div>
+            <canvas id="chartMateriales" width="420" height="220"></canvas>
+          </div>
+          <div class="chart-box">
+            <div class="chart-title">Kg por turno (mañana / tarde)</div>
+            <canvas id="chartTurnos" width="420" height="220"></canvas>
+          </div>
+        </div>
+
+        <div class="table-wrapper">
+          <table id="tablaProduccion">
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Turno</th>
+                <th>Operario</th>
+                <th>Material</th>
+                <th>Peso (kg)</th>
+              </tr>
+            </thead>
+            <tbody id="tablaProduccionBody"></tbody>
+          </table>
+        </div>
       </div>
     </div>
 
@@ -315,7 +420,7 @@
           <h3 style="margin-bottom: 0.75rem; font-size: 1.05rem;">1. URL de Google Apps Script</h3>
           <label for="adminDbUrl">Enlace de implementación (/exec)</label>
           <input type="url" id="adminDbUrl" placeholder="https://script.google.com/macros/s/.../exec">
-          <button class="btn btn-primary" onclick="saveDbUrl()">Actualizar URL y Recargar Datos</button>
+          <button class="btn btn-primary full" onclick="saveDbUrl()">Actualizar URL y Recargar Datos</button>
         </div>
 
         <!-- 2. Añadir Material / Puesto -->
@@ -350,12 +455,14 @@
     // =========================================================================
     // PEGA AQUÍ TU URL DE APPS SCRIPT POR DEFECTO (entre las comillas)
     // =========================================================================
-    const DEFAULT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzfdLJla7G7IHjyFmeOPWU-nx_TDz3Yql8ZgI1OqqlW6HSem0MwiIdRf7yvm59KRO7HpA/exec";
+    const DEFAULT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxvIov05t8cW7Jpx-Y5paiD4HW_2QDe0iHecrC1jTAc5bsQP3FJQ86a5Jp9BmhFP8i9qA/exec";
 
     // Estado de la aplicación
     let scriptUrl = localStorage.getItem('planta_alimentacion_script_url') || DEFAULT_SCRIPT_URL;
     let currentUser = null;
     let materialBlockCounter = 0;
+    let allProduccionRows = [];
+    let activePreset = 'hoy';
     let appConfig = {
       users: [],
       materiales: ['Material A', 'Material B'],
@@ -469,9 +576,6 @@
       }
     }
 
-    // =========================================================================
-    // LÓGICA DE PRODUCCIÓN (MATERIALES, PESAJES MÚLTIPLES Y TOTALIZADORES)
-    // =========================================================================
     function initProduccionForm() {
       document.getElementById('materialesContainer').innerHTML = '';
       materialBlockCounter = 0;
@@ -665,9 +769,6 @@
       }
     }
 
-    // =========================================================================
-    // MANTENIMIENTO Y DATOS
-    // =========================================================================
     function renderMaquinasSelect() {
       const select = document.getElementById('mantMaquina');
       select.innerHTML = '<option value="">-- Selecciona una máquina --</option>';
@@ -710,39 +811,218 @@
       }
     }
 
+    // =========================================================================
+    // DATOS DE PRODUCCIÓN, FILTROS DE FECHA Y GRÁFICAS
+    // =========================================================================
+    function getLocalIsoDate(offsetDays = 0) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function normalizeRowIso(row) {
+      if (row.fechaIso) return row.fechaIso;
+      if (row.fecha) {
+        const parts = String(row.fecha).split('/');
+        if (parts.length === 3) {
+          return `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+        }
+      }
+      return '';
+    }
+
     async function loadProduccionData() {
       const loader = document.getElementById('datosLoader');
-      const table = document.getElementById('tablaProduccion');
-      const tbody = document.getElementById('tablaProduccionBody');
+      const content = document.getElementById('datosContent');
 
       loader.classList.remove('hidden');
-      table.classList.add('hidden');
-      tbody.innerHTML = '';
+      loader.textContent = 'Cargando registros desde Google Sheets...';
+      content.classList.add('hidden');
+
+      if (!scriptUrl) {
+        loader.textContent = 'No hay URL de base de datos configurada.';
+        return;
+      }
 
       try {
         const res = await fetch(`${scriptUrl}?action=getProduccion`);
         const json = await res.json();
 
-        if (json.status === 'ok' && json.data.length > 0) {
-          json.data.forEach(row => {
-            tbody.innerHTML += `
-              <tr>
-                <td>${escapeHtml(row.fecha)}</td>
-                <td>${escapeHtml(row.turno)}</td>
-                <td>${escapeHtml(row.operario)}</td>
-                <td><strong>${escapeHtml(row.material)}</strong></td>
-                <td style="color: var(--success); font-weight:600;">${escapeHtml(row.kg)} kg</td>
-              </tr>
-            `;
-          });
+        if (json.status === 'ok') {
+          allProduccionRows = (json.data || []).map(r => ({
+            fecha: r.fecha,
+            fechaIso: normalizeRowIso(r),
+            turno: r.turno,
+            operario: r.operario,
+            material: r.material,
+            kg: Number(r.kg) || 0
+          }));
+
           loader.classList.add('hidden');
-          table.classList.remove('hidden');
+          content.classList.remove('hidden');
+          setPresetRange(activePreset || 'hoy');
         } else {
-          loader.textContent = 'No hay registros de producción todavía.';
+          loader.textContent = 'No se pudieron cargar los datos de producción.';
         }
       } catch (err) {
+        console.error(err);
         loader.textContent = 'Error al cargar los datos de producción.';
       }
+    }
+
+    function setPresetRange(preset) {
+      activePreset = preset;
+      document.getElementById('btnDiaAnterior').classList.toggle('active', preset === 'ayer');
+      document.getElementById('btnDiaCurso').classList.toggle('active', preset === 'hoy');
+      document.getElementById('btnTodo').classList.toggle('active', preset === 'todo');
+
+      const desdeInput = document.getElementById('filterDesde');
+      const hastaInput = document.getElementById('filterHasta');
+
+      if (preset === 'hoy') {
+        const hoy = getLocalIsoDate(0);
+        desdeInput.value = hoy;
+        hastaInput.value = hoy;
+      } else if (preset === 'ayer') {
+        const ayer = getLocalIsoDate(-1);
+        desdeInput.value = ayer;
+        hastaInput.value = ayer;
+      } else {
+        desdeInput.value = '';
+        hastaInput.value = '';
+      }
+
+      renderFilteredProduccion();
+    }
+
+    function applyCustomRange() {
+      activePreset = 'custom';
+      document.getElementById('btnDiaAnterior').classList.remove('active');
+      document.getElementById('btnDiaCurso').classList.remove('active');
+      document.getElementById('btnTodo').classList.remove('active');
+      renderFilteredProduccion();
+    }
+
+    function renderFilteredProduccion() {
+      const desde = document.getElementById('filterDesde').value;
+      const hasta = document.getElementById('filterHasta').value;
+
+      const filtered = allProduccionRows.filter(row => {
+        if (!row.fechaIso) return !desde && !hasta;
+        if (desde && row.fechaIso < desde) return false;
+        if (hasta && row.fechaIso > hasta) return false;
+        return true;
+      });
+
+      let totalKg = 0;
+      let mananaKg = 0;
+      let tardeKg = 0;
+      const porMaterial = {};
+      const porTurno = { 'mañana': 0, 'tarde': 0 };
+
+      const tbody = document.getElementById('tablaProduccionBody');
+      tbody.innerHTML = '';
+
+      filtered.forEach(row => {
+        totalKg += row.kg;
+        const turnoNorm = String(row.turno || '').toLowerCase();
+        if (turnoNorm === 'mañana' || turnoNorm === 'manana') {
+          mananaKg += row.kg;
+          porTurno['mañana'] += row.kg;
+        } else if (turnoNorm === 'tarde') {
+          tardeKg += row.kg;
+          porTurno['tarde'] += row.kg;
+        } else if (turnoNorm) {
+          porTurno[turnoNorm] = (porTurno[turnoNorm] || 0) + row.kg;
+        }
+
+        const matKey = row.material || 'Sin material';
+        porMaterial[matKey] = (porMaterial[matKey] || 0) + row.kg;
+
+        tbody.innerHTML += `
+          <tr>
+            <td>${escapeHtml(row.fecha)}</td>
+            <td>${escapeHtml(row.turno)}</td>
+            <td>${escapeHtml(row.operario)}</td>
+            <td><strong>${escapeHtml(row.material)}</strong></td>
+            <td style="color: var(--success); font-weight:600;">${escapeHtml(formatKg(row.kg))} kg</td>
+          </tr>
+        `;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--text-muted); padding:1.5rem;">No hay registros en el rango seleccionado.</td></tr>`;
+      }
+
+      document.getElementById('kpiTotalKg').textContent = `${formatKg(totalKg)} kg`;
+      document.getElementById('kpiMananaKg').textContent = `${formatKg(mananaKg)} kg`;
+      document.getElementById('kpiTardeKg').textContent = `${formatKg(tardeKg)} kg`;
+      document.getElementById('kpiCount').textContent = String(filtered.length);
+
+      drawBarChart('chartMateriales', porMaterial, '#10b981');
+      drawBarChart('chartTurnos', porTurno, '#3b82f6');
+    }
+
+    function drawBarChart(canvasId, dataMap, barColor) {
+      const canvas = document.getElementById(canvasId);
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+
+      ctx.clearRect(0, 0, w, h);
+
+      const entries = Object.entries(dataMap);
+      if (entries.length === 0 || entries.every(([, v]) => v === 0)) {
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '14px Segoe UI, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Sin datos en este rango', w / 2, h / 2);
+        return;
+      }
+
+      const maxVal = Math.max(...entries.map(([, v]) => v), 1);
+      const padLeft = 45;
+      const padRight = 20;
+      const padTop = 24;
+      const padBottom = 42;
+      const chartW = w - padLeft - padRight;
+      const chartH = h - padTop - padBottom;
+
+      // Eje base
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(padLeft, padTop);
+      ctx.lineTo(padLeft, padTop + chartH);
+      ctx.lineTo(padLeft + chartW, padTop + chartH);
+      ctx.stroke();
+
+      const slotW = chartW / entries.length;
+      const barW = Math.min(54, slotW * 0.55);
+
+      entries.forEach(([label, val], idx) => {
+        const barH = (val / maxVal) * (chartH - 8);
+        const x = padLeft + idx * slotW + (slotW - barW) / 2;
+        const y = padTop + chartH - barH;
+
+        ctx.fillStyle = barColor;
+        ctx.fillRect(x, y, barW, barH);
+
+        // Valor encima
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 12px Segoe UI, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${formatKg(val)} kg`, x + barW / 2, y - 6);
+
+        // Etiqueta inferior
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '12px Segoe UI, sans-serif';
+        const shortLabel = label.length > 12 ? label.slice(0, 11) + '…' : label;
+        ctx.fillText(shortLabel, x + barW / 2, padTop + chartH + 18);
+      });
     }
 
     // =========================================================================
