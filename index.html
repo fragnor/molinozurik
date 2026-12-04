@@ -67,6 +67,7 @@
       justify-content: center;
       gap: 0.4rem;
     }
+    .btn-sm { padding: 0.35rem 0.65rem; font-size: 0.8rem; }
     .btn-primary { background-color: var(--primary); color: white; }
     .btn-primary:hover { background-color: var(--primary-hover); }
     .btn-primary.full { width: 100%; }
@@ -75,6 +76,7 @@
     .btn-secondary { background-color: var(--surface-light); color: var(--text); }
     .btn-secondary:hover { background-color: var(--border); }
     .btn-secondary.active { background-color: var(--primary); color: white; }
+    .btn-warning { background-color: var(--warning); color: #0f172a; }
     .btn-danger { background-color: var(--danger); color: white; padding: 0.4rem 0.8rem; font-size: 0.85rem; }
     .btn-plus {
       background-color: var(--primary);
@@ -171,6 +173,43 @@
       margin: 1.25rem 0;
     }
     .turno-total-valor { font-size: 1.35rem; font-weight: 700; color: #93c5fd; }
+
+    /* Últimos ingresos debajo de Producción */
+    .recientes-box {
+      margin-top: 2rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--border);
+    }
+    .recientes-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.75rem;
+      gap: 0.75rem;
+    }
+    .recientes-header h3 { font-size: 1.05rem; }
+    .actions-cell { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+
+    /* Modal de edición */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(2, 6, 23, 0.75);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      z-index: 50;
+    }
+    .modal-card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.5rem;
+      max-width: 440px;
+      width: 100%;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+    }
 
     /* Filtros, Resumen y Gráficas en Datos */
     .filtros-panel {
@@ -300,6 +339,30 @@
 
         <button type="submit" class="btn btn-success" id="btnSaveProd">Guardar Producción</button>
       </form>
+
+      <!-- Últimos ingresos debajo del formulario -->
+      <div class="recientes-box">
+        <div class="recientes-header">
+          <h3>Últimos ingresos registrados</h3>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="loadRecientesProduccion()">↻ Actualizar</button>
+        </div>
+        <div id="recientesLoader" class="loader" style="padding:1rem;">Cargando últimos ingresos...</div>
+        <div class="table-wrapper">
+          <table id="tablaRecientes" class="hidden">
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Turno</th>
+                <th>Operario</th>
+                <th>Material</th>
+                <th>Peso (kg)</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tablaRecientesBody"></tbody>
+          </table>
+        </div>
+      </div>
     </div>
 
     <!-- VISTA 4: MANTENIMIENTO -->
@@ -451,6 +514,33 @@
 
   </div>
 
+  <!-- MODAL PARA EDITAR UN INGRESO -->
+  <div id="editModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3 style="margin-bottom: 1rem;">Modificar ingreso</h3>
+      <form id="editIngresoForm" onsubmit="saveEditedIngreso(event)">
+        <input type="hidden" id="editRowId">
+
+        <label for="editTurno">Turno</label>
+        <select id="editTurno" required>
+          <option value="mañana">mañana</option>
+          <option value="tarde">tarde</option>
+        </select>
+
+        <label for="editMaterial">Material</label>
+        <select id="editMaterial" required></select>
+
+        <label for="editKg">Peso (kg)</label>
+        <input type="number" step="0.01" min="0.01" id="editKg" required>
+
+        <div style="display:flex; gap:0.75rem; margin-top:0.5rem;">
+          <button type="button" class="btn btn-secondary" style="flex:1;" onclick="closeEditModal()">Cancelar</button>
+          <button type="submit" class="btn btn-primary" style="flex:1;" id="btnSaveEdit">Guardar cambios</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script>
     // =========================================================================
     // PEGA AQUÍ TU URL DE APPS SCRIPT POR DEFECTO (entre las comillas)
@@ -462,6 +552,7 @@
     let currentUser = null;
     let materialBlockCounter = 0;
     let allProduccionRows = [];
+    let recentProduccionRows = [];
     let activePreset = 'hoy';
     let appConfig = {
       users: [],
@@ -567,6 +658,7 @@
       if (section === 'produccion') {
         initProduccionForm();
         document.getElementById('viewProduccion').classList.remove('hidden');
+        loadRecientesProduccion();
       } else if (section === 'mantenimiento') {
         renderMaquinasSelect();
         document.getElementById('viewMantenimiento').classList.remove('hidden');
@@ -583,10 +675,11 @@
       recalculateTotals();
     }
 
-    function buildMaterialOptionsHtml() {
+    function buildMaterialOptionsHtml(selectedValue = '') {
       let html = '<option value="">-- Selecciona material alimentado --</option>';
       appConfig.materiales.forEach(mat => {
-        html += `<option value="${escapeHtml(mat)}">${escapeHtml(mat)}</option>`;
+        const selected = mat === selectedValue ? 'selected' : '';
+        html += `<option value="${escapeHtml(mat)}" ${selected}>${escapeHtml(mat)}</option>`;
       });
       return html;
     }
@@ -729,7 +822,8 @@
             if (!isNaN(kg) && kg > 0) {
               registros.push({
                 material: material,
-                kg: kg
+                kg: kg,
+                entryId: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
               });
             }
           }
@@ -760,7 +854,7 @@
 
         showAlert(`✅ Se registraron ${registros.length} pesaje(s) en el turno de ${turno}.`);
         initProduccionForm();
-        showMenu();
+        setTimeout(() => loadRecientesProduccion(), 1200);
       } catch (err) {
         showAlert('Error al guardar la producción.', 'error');
       } finally {
@@ -769,6 +863,180 @@
       }
     }
 
+    // =========================================================================
+    // ÚLTIMOS INGRESOS (MODIFICAR / BORRAR)
+    // =========================================================================
+    async function loadRecientesProduccion() {
+      const loader = document.getElementById('recientesLoader');
+      const table = document.getElementById('tablaRecientes');
+      const tbody = document.getElementById('tablaRecientesBody');
+
+      loader.classList.remove('hidden');
+      loader.textContent = 'Cargando últimos ingresos...';
+      table.classList.add('hidden');
+      tbody.innerHTML = '';
+
+      if (!scriptUrl) {
+        loader.textContent = 'Base de datos no configurada.';
+        return;
+      }
+
+      try {
+        const res = await fetch(`${scriptUrl}?action=getProduccion`);
+        const json = await res.json();
+
+        if (json.status === 'ok') {
+          const rows = (json.data || []).map((r, idx) => ({
+            ...r,
+            kg: Number(r.kg) || 0,
+            rowKey: r.entryId || r.id || `idx_${idx}`
+          }));
+
+          recentProduccionRows = rows.slice(0, 15);
+
+          if (recentProduccionRows.length === 0) {
+            loader.textContent = 'No hay ingresos recientes todavía.';
+            return;
+          }
+
+          recentProduccionRows.forEach((row, i) => {
+            tbody.innerHTML += `
+              <tr>
+                <td>${escapeHtml(row.fecha)}</td>
+                <td>${escapeHtml(row.turno)}</td>
+                <td>${escapeHtml(row.operario)}</td>
+                <td><strong>${escapeHtml(row.material)}</strong></td>
+                <td style="color: var(--success); font-weight:600;">${escapeHtml(formatKg(row.kg))} kg</td>
+                <td>
+                  <div class="actions-cell">
+                    <button type="button" class="btn btn-warning btn-sm" onclick="openEditModal(${i})">Editar</button>
+                    <button type="button" class="btn btn-danger btn-sm" onclick="deleteIngreso(${i})">Borrar</button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          });
+
+          loader.classList.add('hidden');
+          table.classList.remove('hidden');
+        } else {
+          loader.textContent = 'No se pudieron cargar los últimos ingresos.';
+        }
+      } catch (err) {
+        console.error(err);
+        loader.textContent = 'Error al cargar los últimos ingresos.';
+      }
+    }
+
+    function openEditModal(index) {
+      const row = recentProduccionRows[index];
+      if (!row) return;
+
+      document.getElementById('editRowId').value = String(index);
+      document.getElementById('editTurno').value = (row.turno || 'mañana').toLowerCase() === 'tarde' ? 'tarde' : 'mañana';
+      document.getElementById('editMaterial').innerHTML = buildMaterialOptionsHtml(row.material);
+      if (!appConfig.materiales.includes(row.material) && row.material) {
+        document.getElementById('editMaterial').innerHTML += `<option value="${escapeHtml(row.material)}" selected>${escapeHtml(row.material)}</option>`;
+      }
+      document.getElementById('editKg').value = row.kg;
+
+      document.getElementById('editModal').classList.remove('hidden');
+    }
+
+    function closeEditModal() {
+      document.getElementById('editModal').classList.add('hidden');
+    }
+
+    async function saveEditedIngreso(e) {
+      e.preventDefault();
+      const idx = parseInt(document.getElementById('editRowId').value, 10);
+      const row = recentProduccionRows[idx];
+      if (!row) return;
+
+      const nuevoTurno = document.getElementById('editTurno').value;
+      const nuevoMaterial = document.getElementById('editMaterial').value;
+      const nuevoKg = parseFloat(document.getElementById('editKg').value);
+
+      if (!nuevoMaterial || isNaN(nuevoKg) || nuevoKg <= 0) {
+        showAlert('Introduce un material y un peso válido mayor que 0.', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('btnSaveEdit');
+      btn.disabled = true;
+      btn.textContent = 'Guardando...';
+
+      try {
+        await fetch(scriptUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'updateProduccion',
+            entryId: row.entryId || row.id || '',
+            match: {
+              fecha: row.fecha,
+              turno: row.turno,
+              operario: row.operario,
+              material: row.material,
+              kg: row.kg
+            },
+            updated: {
+              fecha: row.fecha,
+              turno: nuevoTurno,
+              operario: row.operario,
+              material: nuevoMaterial,
+              kg: nuevoKg
+            }
+          })
+        });
+
+        closeEditModal();
+        showAlert('✅ Ingreso actualizado.');
+        setTimeout(() => loadRecientesProduccion(), 1200);
+      } catch (err) {
+        showAlert('Error al modificar el ingreso.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Guardar cambios';
+      }
+    }
+
+    async function deleteIngreso(index) {
+      const row = recentProduccionRows[index];
+      if (!row) return;
+
+      const ok = confirm(`¿Borrar el ingreso de ${formatKg(row.kg)} kg de "${row.material}" (${row.fecha} - ${row.turno})?`);
+      if (!ok) return;
+
+      try {
+        await fetch(scriptUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'deleteProduccion',
+            entryId: row.entryId || row.id || '',
+            match: {
+              fecha: row.fecha,
+              turno: row.turno,
+              operario: row.operario,
+              material: row.material,
+              kg: row.kg
+            }
+          })
+        });
+
+        showAlert('🗑️ Ingreso eliminado.');
+        setTimeout(() => loadRecientesProduccion(), 1200);
+      } catch (err) {
+        showAlert('Error al borrar el ingreso.', 'error');
+      }
+    }
+
+    // =========================================================================
+    // MANTENIMIENTO
+    // =========================================================================
     function renderMaquinasSelect() {
       const select = document.getElementById('mantMaquina');
       select.innerHTML = '<option value="">-- Selecciona una máquina --</option>';
@@ -991,7 +1259,6 @@
       const chartW = w - padLeft - padRight;
       const chartH = h - padTop - padBottom;
 
-      // Eje base
       ctx.strokeStyle = '#475569';
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -1011,13 +1278,11 @@
         ctx.fillStyle = barColor;
         ctx.fillRect(x, y, barW, barH);
 
-        // Valor encima
         ctx.fillStyle = '#f8fafc';
         ctx.font = 'bold 12px Segoe UI, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(`${formatKg(val)} kg`, x + barW / 2, y - 6);
 
-        // Etiqueta inferior
         ctx.fillStyle = '#94a3b8';
         ctx.font = '12px Segoe UI, sans-serif';
         const shortLabel = label.length > 12 ? label.slice(0, 11) + '…' : label;
